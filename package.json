@@ -1,0 +1,49 @@
+{
+  "name": "zt-electron-kiosk",
+  "version": "0.1.0",
+  "description": "A utility package for Electron main process",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "example": "electron example/main.js",
+    "example:build": "tsc -p example/tsconfig.json",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "electron",
+    "kiosk",
+    "main-process"
+  ],
+  "author": "",
+  "license": "MIT",
+  "peerDependencies": {
+    "electron": ">=28.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.0",
+    "electron": "^41.0.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
