@@ -42,6 +42,7 @@ npm run example
 ### `createKiosk(options?: KioskOptions)`
 
 Create a kiosk instance.
+When entering kiosk, system shortcuts are blocked in Electron main process; they are restored on exit/dispose.
 
 ### `isElectronEnvironment()`
 

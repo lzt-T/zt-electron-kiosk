@@ -45,5 +45,13 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "zt-block-system-shortcuts": "^1.0.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "zt-block-system-shortcuts"
+    ]
   }
 }

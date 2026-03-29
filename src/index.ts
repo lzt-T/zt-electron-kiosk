@@ -1,10 +1,15 @@
 import { KioskManager } from './core/kiosk-manager'
 import type { KioskOptions } from './types/public'
 
+// 导出当前包版本号。
 export const VERSION = '0.3.0'
 
+// 保存单例 kiosk 管理器实例。
 let singleton: KioskManager | null = null
 
+/**
+ * 创建或返回单例 kiosk 管理器实例。
+ */
 export function createKiosk(options: KioskOptions = {}): KioskManager {
   if (!singleton) {
     singleton = new KioskManager(options)
@@ -12,6 +17,9 @@ export function createKiosk(options: KioskOptions = {}): KioskManager {
   return singleton
 }
 
+/**
+ * 销毁并清空单例 kiosk 管理器实例。
+ */
 export function destroyKiosk(): void {
   singleton?.dispose()
   singleton = null

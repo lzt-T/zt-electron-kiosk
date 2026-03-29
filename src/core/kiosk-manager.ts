@@ -1,103 +1,147 @@
-import type { BrowserWindow } from 'electron'
-import type { KioskHandle, KioskInfo, KioskOptions } from '../types/public'
-import { KioskError } from '../utils/errors'
-import { createLogger } from '../utils/logger'
-import { getPlatform, isElectronEnvironment, isSupportedPlatform } from '../utils/env'
+import type { BrowserWindow } from "electron";
+import type { KioskHandle, KioskInfo, KioskOptions } from "../types/public";
+import { KioskEnterAction } from "./kiosk-enter-action";
+import { KioskExitAction } from "./kiosk-exit-action";
+import { SecondaryDisplayManager } from "./secondary-display-manager";
+import { SystemShortcutGuard } from "./system-shortcut-guard";
+import { WindowStateManager } from "./window-state-manager";
+import { KioskError } from "../utils/errors";
+import { createLogger } from "../utils/logger";
+import {
+  getPlatform,
+  isElectronEnvironment,
+  isSupportedPlatform,
+} from "../utils/env";
 
 export class KioskManager implements KioskHandle {
-  private readonly name: string
-  private readonly debug: boolean
-  private readonly alwaysOnTop: boolean
-  private window: BrowserWindow | null = null
-  private _isKiosk = false
-  private readonly logger
+  private readonly name: string;
+  private readonly debug: boolean;
+  private readonly alwaysOnTop: boolean;
+  private readonly systemShortcutGuard: SystemShortcutGuard;
+  private readonly secondaryDisplayManager: SecondaryDisplayManager;
+  private readonly windowStateManager: WindowStateManager;
+  private readonly enterAction: KioskEnterAction;
+  private readonly exitAction: KioskExitAction;
+  private window: BrowserWindow | null = null;
+  private _isKiosk = false;
+  private readonly logger;
 
+  /**
+   * 初始化 kiosk 管理器并校验运行环境。
+   */
   constructor(options: KioskOptions = {}) {
-    this.name = options.name ?? 'default-kiosk'
-    this.debug = options.debug ?? false
-    this.alwaysOnTop = options.alwaysOnTop ?? true
-    this.logger = createLogger(this.debug, `Kiosk:${this.name}`)
+    this.name = options.name ?? "default-kiosk";
+    this.debug = options.debug ?? false;
+    this.alwaysOnTop = options.alwaysOnTop ?? true;
+    this.logger = createLogger(this.debug, `Kiosk:${this.name}`);
+    // 创建系统快捷键守卫实例。
+    this.systemShortcutGuard = new SystemShortcutGuard(this.logger);
+    // 创建副屏覆盖窗口管理器单例。
+    this.secondaryDisplayManager = new SecondaryDisplayManager();
+    // 创建窗口状态管理器。
+    this.windowStateManager = new WindowStateManager();
+    this.enterAction = new KioskEnterAction({
+      alwaysOnTop: this.alwaysOnTop,
+      secondaryDisplayManager: this.secondaryDisplayManager,
+      systemShortcutGuard: this.systemShortcutGuard,
+    });
+    this.exitAction = new KioskExitAction(
+      this.secondaryDisplayManager,
+      this.systemShortcutGuard,
+    );
 
     if (!isElectronEnvironment()) {
-      throw new KioskError('NOT_ELECTRON', 'KioskManager must run in Electron main process')
+      throw new KioskError(
+        "NOT_ELECTRON",
+        "KioskManager must run in Electron main process",
+      );
     }
 
-    const platform = getPlatform()
+    // 读取当前平台用于支持性校验。
+    const platform = getPlatform();
     if (!isSupportedPlatform(platform)) {
-      throw new KioskError('UNSUPPORTED_PLATFORM', `Unsupported platform: ${platform}`)
+      throw new KioskError(
+        "UNSUPPORTED_PLATFORM",
+        `Unsupported platform: ${platform}`,
+      );
     }
   }
 
+  /**
+   * 返回当前是否处于 kiosk 模式。
+   */
   get isKiosk(): boolean {
-    return this._isKiosk
+    return this._isKiosk;
   }
 
+  /**
+   * 让指定窗口进入 kiosk 模式。
+   */
   enter(window: BrowserWindow): void {
-    this.window = window
+    this.window = window;
 
     if (window.isDestroyed()) {
-      throw new KioskError('INVALID_STATE', 'Cannot enter kiosk with a destroyed window')
+      throw new KioskError(
+        "INVALID_STATE",
+        "Cannot enter kiosk with a destroyed window",
+      );
     }
 
-    window.setKiosk(true)
-    window.setFullScreen(true)
-    window.setMenuBarVisibility(false)
-    if (this.alwaysOnTop) {
-      window.setAlwaysOnTop(true, 'screen-saver')
-    }
-
-    if (process.platform === 'darwin') {
-      window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-    }
-
-    window.show()
-    window.focus()
-    this._isKiosk = true
-    this.logger.info('Entered kiosk mode')
+    // 保存进入霸屏前的窗口状态。
+    this.windowStateManager.capture(window);
+    this.enterAction.execute(window);
+    this._isKiosk = true;
+    this.logger.info("Entered kiosk mode");
   }
 
+  /**
+   * 让当前窗口退出 kiosk 模式。
+   */
   exit(): void {
-    const window = this.getWindow()
-    if (!window) {
-      this._isKiosk = false
-      return
-    }
+    // 获取并校验当前可用窗口实例。
+    const window = this.getWindow();
+    this.exitAction.execute(window);
+    // 恢复窗口到进入霸屏前状态。
+    this.windowStateManager.restore(window);
+    // 清理本次霸屏会话的窗口状态快照。
+    this.windowStateManager.clear();
 
-    window.setKiosk(false)
-    window.setFullScreen(false)
-    window.setAlwaysOnTop(false)
-
-    if (process.platform === 'darwin') {
-      window.setVisibleOnAllWorkspaces(false)
-    }
-
-    this._isKiosk = false
-    this.logger.info('Exited kiosk mode')
+    this._isKiosk = false;
+    this.logger.info("Exited kiosk mode");
   }
 
-  // Compatibility alias
+  /**
+   * 设置当前窗口引用。
+   */
   setWindow(window: BrowserWindow): void {
-    this.window = window
+    this.window = window;
   }
 
-  // Compatibility alias
+  /**
+   * 获取当前窗口引用。
+   */
   getWindow(): BrowserWindow | null {
     if (this.window?.isDestroyed()) {
-      this.window = null
+      this.window = null;
     }
-    return this.window
+    return this.window;
   }
 
-  // Compatibility alias
+  /**
+   * 基于当前窗口恢复 kiosk 状态。
+   */
   recover(): void {
-    const window = this.getWindow()
+    // 读取当前窗口用于恢复 kiosk 状态。
+    const window = this.getWindow();
     if (!window) {
-      return
+      return;
     }
-    this.enter(window)
+    this.enter(window);
   }
 
-  // Compatibility alias
+  /**
+   * 返回当前 kiosk 运行信息。
+   */
   getInfo(): KioskInfo {
     return {
       name: this.name,
@@ -105,12 +149,14 @@ export class KioskManager implements KioskHandle {
       isElectron: isElectronEnvironment(),
       isKiosk: this.isKiosk,
       hasWindow: this.getWindow() !== null,
-    }
+    };
   }
 
-  // Compatibility alias
+  /**
+   * 释放资源并清空窗口引用。
+   */
   dispose(): void {
-    this.exit()
-    this.window = null
+    this.exit();
+    this.window = null;
   }
 }
