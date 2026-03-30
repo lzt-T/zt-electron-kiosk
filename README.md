@@ -7,8 +7,16 @@ GitHub 仓库地址：[https://github.com/lzt-T/zt-electron-kiosk](https://githu
 ## Installation
 
 ```bash
-npm install zt-electron-kiosk
+npm install zt-electron-kiosk zt-block-system-shortcuts
 ```
+
+`zt-block-system-shortcuts` 需由使用方显式安装，用于提供系统快捷键禁用能力。  
+如果未安装该依赖，Kiosk 快捷键拦截会降级并输出安装提示日志。
+
+如果你在公司网络或代理环境中安装失败，请优先检查：
+- 是否可访问 GitHub Releases
+- `HTTP_PROXY` / `HTTPS_PROXY` 配置是否正确
+- 是否存在拦截下载的企业安全策略
 
 ## Usage
 
