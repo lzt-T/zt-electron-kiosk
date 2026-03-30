@@ -1,6 +1,6 @@
 # zt-electron-kiosk
 
-A utility package for Electron main process.
+一个用于 Electron 主进程的工具包，提供自助终端模式（Kiosk）及触控板相关能力。
 
 ## Installation
 
@@ -13,7 +13,7 @@ npm install zt-electron-kiosk
 ```typescript
 import { createKiosk, isElectronEnvironment, VERSION } from 'zt-electron-kiosk'
 
-// Check if running in Electron
+// 检查是否运行在 Electron 环境中
 if (isElectronEnvironment()) {
   const kiosk = createKiosk({ name: 'my-kiosk' })
   console.log(kiosk)
@@ -23,16 +23,16 @@ if (isElectronEnvironment()) {
 ## Development
 
 ```bash
-# Install dependencies
+# 安装依赖
 npm install
 
-# Build the package
+# 构建包
 npm run build
 
-# Watch mode
+# 监听模式
 npm run dev
 
-# Run example Electron app
+# 运行 Electron 示例
 npm run example:build
 npm run example
 ```
@@ -41,16 +41,36 @@ npm run example
 
 ### `createKiosk(options?: KioskOptions)`
 
-Create a kiosk instance.
-When entering kiosk, system shortcuts are blocked in Electron main process; they are restored on exit/dispose.
+创建一个自助终端模式（Kiosk）实例。  
+进入 Kiosk 时会在 Electron 主进程中禁用系统快捷键；在退出或 `dispose` 后会自动恢复。
+
+### `getTouchpadManager()`
+
+创建或返回单例 `TouchpadManager` 实例。  
+触控板能力仅在 Windows 平台生效；在非 Windows 平台上，相关方法会返回安全的默认值。
+
+```typescript
+import { getTouchpadManager } from 'zt-electron-kiosk'
+
+const touchpadManager = getTouchpadManager()
+const settings = await touchpadManager.getTouchpadSettings()
+const pass = await touchpadManager.isPassTouchpad()
+```
+
+### `TouchpadManager`
+
+Windows 触控板工具类，支持：
+- 打开触控板设置页面
+- 判断设备是否可能为笔记本机型
+- 检查三指/四指滑动配置
 
 ### `isElectronEnvironment()`
 
-Check if the code is running in an Electron environment.
+检查当前代码是否运行在 Electron 环境中。
 
 ### `VERSION`
 
-Current package version.
+当前包版本号。
 
 ## License
 

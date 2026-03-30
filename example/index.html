@@ -56,6 +56,14 @@
         background: #dc2626;
       }
 
+      #get-touchpad-status-btn {
+        background: #0f766e;
+      }
+
+      #open-touchpad-settings-btn {
+        background: #7c3aed;
+      }
+
       #status {
         margin-top: 16px;
         color: #0f172a;
@@ -70,6 +78,8 @@
       <div class="actions">
         <button id="enter-btn" type="button">进入霸屏</button>
         <button id="exit-btn" type="button">退出霸屏</button>
+        <button id="get-touchpad-status-btn" type="button">获取三指4指状态</button>
+        <button id="open-touchpad-settings-btn" type="button">打开系统设置</button>
       </div>
       <div id="status">状态：等待操作</div>
     </main>
@@ -77,6 +87,8 @@
     <script>
       const enterButton = document.getElementById("enter-btn");
       const exitButton = document.getElementById("exit-btn");
+      const getTouchpadStatusButton = document.getElementById("get-touchpad-status-btn");
+      const openTouchpadSettingsButton = document.getElementById("open-touchpad-settings-btn");
       const statusEl = document.getElementById("status");
 
       enterButton?.addEventListener("click", () => {
@@ -90,6 +102,20 @@
         window.kioskControls.exit();
         if (statusEl) {
           statusEl.textContent = "状态：已发送退出霸屏命令";
+        }
+      });
+
+      getTouchpadStatusButton?.addEventListener("click", async () => {
+        const settings = await window.kioskControls.getTouchpadSettings();
+        if (statusEl) {
+          statusEl.textContent = `状态：三指=${settings.ThreeFingerSlideEnabled}，四指=${settings.FourFingerSlideEnabled}`;
+        }
+      });
+
+      openTouchpadSettingsButton?.addEventListener("click", () => {
+        window.kioskControls.openTouchpadSettings();
+        if (statusEl) {
+          statusEl.textContent = "状态：已请求打开系统触摸板设置";
         }
       });
     </script>
