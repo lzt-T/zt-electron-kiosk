@@ -2,6 +2,8 @@
 
 一个用于 Electron 主进程的工具包，提供自助终端模式（Kiosk）及触控板相关能力。
 
+GitHub 仓库地址：[https://github.com/lzt-T/zt-electron-kiosk](https://github.com/lzt-T/zt-electron-kiosk)
+
 ## Installation
 
 ```bash
