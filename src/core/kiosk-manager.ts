@@ -4,6 +4,7 @@ import { KioskEnterAction } from "./kiosk-enter-action";
 import { KioskExitAction } from "./kiosk-exit-action";
 import { SecondaryDisplayManager } from "./secondary-display-manager";
 import { SystemShortcutGuard } from "./system-shortcut-guard";
+import { WindowFocusGuard } from "./window-focus-guard";
 import { WindowStateManager } from "./window-state-manager";
 import { KioskError } from "../utils/errors";
 import { createLogger } from "../utils/logger";
@@ -20,6 +21,7 @@ export class KioskManager implements KioskHandle {
   private readonly systemShortcutGuard: SystemShortcutGuard;
   private readonly secondaryDisplayManager: SecondaryDisplayManager;
   private readonly windowStateManager: WindowStateManager;
+  private readonly windowFocusGuard: WindowFocusGuard;
   private readonly enterAction: KioskEnterAction;
   private readonly exitAction: KioskExitAction;
   private window: BrowserWindow | null = null;
@@ -40,6 +42,8 @@ export class KioskManager implements KioskHandle {
     this.secondaryDisplayManager = new SecondaryDisplayManager();
     // 创建窗口状态管理器。
     this.windowStateManager = new WindowStateManager();
+    // 创建失焦自动拉回守卫。
+    this.windowFocusGuard = new WindowFocusGuard({ logger: this.logger });
     this.enterAction = new KioskEnterAction({
       alwaysOnTop: this.alwaysOnTop,
       secondaryDisplayManager: this.secondaryDisplayManager,
@@ -90,6 +94,8 @@ export class KioskManager implements KioskHandle {
     // 保存进入霸屏前的窗口状态。
     this.windowStateManager.capture(window);
     this.enterAction.execute(window);
+    // 进入成功后挂载失焦监听，保障焦点可自动拉回。
+    this.windowFocusGuard.attach(window);
     this._isKiosk = true;
     this.logger.info("Entered kiosk mode");
   }
@@ -100,6 +106,8 @@ export class KioskManager implements KioskHandle {
   exit(): void {
     // 获取并校验当前可用窗口实例。
     const window = this.getWindow();
+    // 退出前先解绑失焦监听，避免非 kiosk 态下继续焦点拉回。
+    this.windowFocusGuard.detach(window);
     this.exitAction.execute(window);
     // 恢复窗口到进入霸屏前状态。
     this.windowStateManager.restore(window);
@@ -114,6 +122,11 @@ export class KioskManager implements KioskHandle {
    * 设置当前窗口引用。
    */
   setWindow(window: BrowserWindow): void {
+    // 霸屏状态下切换窗口时，需要让失焦守卫跟随新窗口。
+    if (this._isKiosk) {
+      this.windowFocusGuard.detach(this.window);
+      this.windowFocusGuard.attach(window);
+    }
     this.window = window;
   }
 
@@ -156,6 +169,8 @@ export class KioskManager implements KioskHandle {
    * 释放资源并清空窗口引用。
    */
   dispose(): void {
+    // 释放时主动清理监听，避免实例残留事件绑定。
+    this.windowFocusGuard.detach();
     this.exit();
     this.window = null;
   }
