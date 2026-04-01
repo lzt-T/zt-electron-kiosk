@@ -2,6 +2,7 @@ import type { BrowserWindow } from "electron";
 import { clipboard, screen } from "electron";
 import type { SecondaryDisplayManager } from "./secondary-display-manager";
 import type { SystemShortcutGuard } from "./system-shortcut-guard";
+import { WaitManager } from "./wait-manager";
 
 export interface KioskEnterActionOptions {
   alwaysOnTop: boolean;
@@ -13,6 +14,7 @@ export class KioskEnterAction {
   private readonly alwaysOnTop: boolean;
   private readonly secondaryDisplayManager: SecondaryDisplayManager;
   private readonly systemShortcutGuard: SystemShortcutGuard;
+  private readonly waitManager: WaitManager;
 
   /**
    * 初始化进入 kiosk 动作的配置。
@@ -21,12 +23,14 @@ export class KioskEnterAction {
     this.alwaysOnTop = options.alwaysOnTop;
     this.secondaryDisplayManager = options.secondaryDisplayManager;
     this.systemShortcutGuard = options.systemShortcutGuard;
+    // 创建流程等待管理器。
+    this.waitManager = new WaitManager();
   }
 
   /**
    * 对窗口执行进入 kiosk 的具体动作。
    */
-  execute(window: BrowserWindow): void {
+  async execute(window: BrowserWindow): Promise<void> {
     // 清除剪贴板内容。
     clipboard.clear();
     // 获取主显示器。
@@ -65,8 +69,6 @@ export class KioskEnterAction {
 
     // 隐藏菜单栏。
     window.setMenuBarVisibility(false);
-    // 启用全屏模式。
-    window.setFullScreen(true);
     // 启用 kiosk 模式。
     window.setKiosk(true);
 
@@ -77,6 +79,9 @@ export class KioskEnterAction {
 
     // 创建副屏黑幕覆盖窗口。
     this.secondaryDisplayManager.createCovers();
+
+    // 等待 300ms 后再强化防篡改能力，避免窗口刚进入 kiosk 模式就被篡改。
+    await this.waitManager.delay(300);
 
     // 强化主窗口防篡改能力。
     window.setContentProtection(true);

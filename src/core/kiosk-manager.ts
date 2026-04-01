@@ -81,7 +81,7 @@ export class KioskManager implements KioskHandle {
   /**
    * 让指定窗口进入 kiosk 模式。
    */
-  enter(window: BrowserWindow): void {
+  async enter(window: BrowserWindow): Promise<void> {
     this.window = window;
 
     if (window.isDestroyed()) {
@@ -93,7 +93,7 @@ export class KioskManager implements KioskHandle {
 
     // 保存进入霸屏前的窗口状态。
     this.windowStateManager.capture(window);
-    this.enterAction.execute(window);
+    await this.enterAction.execute(window);
     // 进入成功后挂载失焦监听，保障焦点可自动拉回。
     this.windowFocusGuard.attach(window);
     this._isKiosk = true;
@@ -103,12 +103,13 @@ export class KioskManager implements KioskHandle {
   /**
    * 让当前窗口退出 kiosk 模式。
    */
-  exit(): void {
+  async exit(): Promise<void> {
     // 获取并校验当前可用窗口实例。
     const window = this.getWindow();
     // 退出前先解绑失焦监听，避免非 kiosk 态下继续焦点拉回。
     this.windowFocusGuard.detach(window);
-    this.exitAction.execute(window);
+    await this.exitAction.execute(window);
+
     // 恢复窗口到进入霸屏前状态。
     this.windowStateManager.restore(window);
     // 清理本次霸屏会话的窗口状态快照。
