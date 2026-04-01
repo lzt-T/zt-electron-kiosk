@@ -23,8 +23,6 @@ export class WindowStateManager {
     const isMaximized = window.isMaximized();
 
     this.snapshot = { bounds, isMaximized };
-
-    console.log(this.snapshot, " this.snapshot");
   }
 
   /**
@@ -38,8 +36,6 @@ export class WindowStateManager {
     if (window.isMaximized()) {
       window.unmaximize();
     }
-
-    console.log(this.snapshot, " this.snapshot");
 
     window.setBounds(this.snapshot.bounds);
     if (this.snapshot.isMaximized) {
