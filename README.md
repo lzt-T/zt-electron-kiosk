@@ -20,15 +20,76 @@ npm install zt-electron-kiosk zt-block-system-shortcuts
 
 ## Usage
 
-```typescript
-import { createKiosk, isElectronEnvironment, VERSION } from 'zt-electron-kiosk'
+### Kiosk 主流程（推荐接入方式）
 
-// 检查是否运行在 Electron 环境中
-if (isElectronEnvironment()) {
-  const kiosk = createKiosk({ name: 'my-kiosk' })
-  console.log(kiosk)
+以下示例用于 **Electron 主进程**。  
+调用顺序建议为：`app.whenReady -> createWindow -> createKiosk -> enter/exit -> destroyKiosk`。
+
+```typescript
+import { app, BrowserWindow, ipcMain } from 'electron'
+import {
+  createKiosk,
+  destroyKiosk,
+  isElectronEnvironment,
+} from 'zt-electron-kiosk'
+
+let mainWindow: BrowserWindow | null = null
+const kiosk = createKiosk({
+  name: 'my-kiosk',
+  debug: true,
+  alwaysOnTop: true,
+})
+
+function createWindow(): BrowserWindow {
+  return new BrowserWindow({
+    width: 1280,
+    height: 800,
+  })
 }
+
+app.whenReady().then(() => {
+  // 建议在非 Electron 环境提前短路
+  if (!isElectronEnvironment()) {
+    return
+  }
+
+  mainWindow = createWindow()
+
+  // 进入 Kiosk：必须传入有效 BrowserWindow 实例
+  ipcMain.on('kiosk:enter', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return
+    }
+    kiosk.enter(mainWindow)
+  })
+
+  // 退出 Kiosk
+  ipcMain.on('kiosk:exit', () => {
+    kiosk.exit()
+  })
+})
+
+app.on('before-quit', () => {
+  // 应用退出前做资源清理
+  destroyKiosk()
+})
 ```
+
+### 触控板能力（可选）
+
+```typescript
+import { getTouchpadManager } from 'zt-electron-kiosk'
+
+const touchpadManager = getTouchpadManager()
+const settings = await touchpadManager.getTouchpadSettings()
+const pass = await touchpadManager.isPassTouchpad()
+```
+
+### 常见误区提示
+
+- `createKiosk` 是单例语义，多次调用不会创建多个独立实例。
+- `enter(window)` 需要可用的 `BrowserWindow`；销毁窗口后请勿复用旧引用。
+- 未安装 `zt-block-system-shortcuts` 时，系统快捷键拦截会降级并输出提示日志。
 
 ## Development
 
