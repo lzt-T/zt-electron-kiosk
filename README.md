@@ -38,6 +38,8 @@ const kiosk = createKiosk({
   name: 'my-kiosk',
   debug: true,
   alwaysOnTop: true,
+  // 仅 Windows 生效：进入 Kiosk 时隐藏“切换账户”入口，退出时恢复显示
+  manageSwitchAccountOnWindows: true,
 })
 
 function createWindow(): BrowserWindow {
@@ -114,6 +116,12 @@ npm run example
 
 创建一个自助终端模式（Kiosk）实例。  
 进入 Kiosk 时会在 Electron 主进程中禁用系统快捷键；在退出或 `dispose` 后会自动恢复。
+
+`KioskOptions` 可选项补充：
+- `manageSwitchAccountOnWindows?: boolean`
+  - 仅 Windows 生效。
+  - 当为 `true` 时：`enter` 阶段会隐藏系统“切换账户”入口，`exit` 阶段恢复显示。
+  - 该能力依赖写入系统注册表，通常需要管理员权限。
 
 ### `getTouchpadManager()`
 

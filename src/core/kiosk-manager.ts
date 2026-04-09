@@ -3,6 +3,7 @@ import type { KioskHandle, KioskInfo, KioskOptions } from "../types/public";
 import { KioskEnterAction } from "./kiosk-enter-action";
 import { KioskExitAction } from "./kiosk-exit-action";
 import { SecondaryDisplayManager } from "./secondary-display-manager";
+import { SwitchAccountManager } from "./switch-account-manager";
 import { SystemShortcutGuard } from "./system-shortcut-guard";
 import { WindowFocusGuard } from "./window-focus-guard";
 import { WindowStateManager } from "./window-state-manager";
@@ -22,8 +23,10 @@ export class KioskManager implements KioskHandle {
   private readonly secondaryDisplayManager: SecondaryDisplayManager;
   private readonly windowStateManager: WindowStateManager;
   private readonly windowFocusGuard: WindowFocusGuard;
+  private readonly switchAccountManager: SwitchAccountManager;
   private readonly enterAction: KioskEnterAction;
   private readonly exitAction: KioskExitAction;
+  private readonly manageSwitchAccountOnWindows: boolean;
   private window: BrowserWindow | null = null;
   private _isKiosk = false;
   private readonly logger;
@@ -35,6 +38,8 @@ export class KioskManager implements KioskHandle {
     this.name = options.name ?? "default-kiosk";
     this.debug = options.debug ?? false;
     this.alwaysOnTop = options.alwaysOnTop ?? true;
+    this.manageSwitchAccountOnWindows =
+      options.manageSwitchAccountOnWindows ?? false;
     this.logger = createLogger(this.debug, `Kiosk:${this.name}`);
     // 创建系统快捷键守卫实例。
     this.systemShortcutGuard = new SystemShortcutGuard(this.logger);
@@ -44,6 +49,8 @@ export class KioskManager implements KioskHandle {
     this.windowStateManager = new WindowStateManager();
     // 创建失焦自动拉回守卫。
     this.windowFocusGuard = new WindowFocusGuard({ logger: this.logger });
+    // 创建切换账户入口控制管理器。
+    this.switchAccountManager = new SwitchAccountManager(this.debug);
     this.enterAction = new KioskEnterAction({
       alwaysOnTop: this.alwaysOnTop,
       secondaryDisplayManager: this.secondaryDisplayManager,
@@ -96,6 +103,10 @@ export class KioskManager implements KioskHandle {
     await this.enterAction.execute(window);
     // 进入成功后挂载失焦监听，保障焦点可自动拉回。
     this.windowFocusGuard.attach(window);
+    // 进入成功后按需隐藏系统“切换账户”入口。
+    if (this.manageSwitchAccountOnWindows) {
+      await this.switchAccountManager.setSwitchAccountEnabled(false);
+    }
     this._isKiosk = true;
     this.logger.info("Entered kiosk mode");
   }
@@ -112,6 +123,10 @@ export class KioskManager implements KioskHandle {
 
     // 恢复窗口到进入霸屏前状态。
     this.windowStateManager.restore(window);
+    // 退出成功后按需恢复系统“切换账户”入口。
+    if (this.manageSwitchAccountOnWindows) {
+      await this.switchAccountManager.setSwitchAccountEnabled(true);
+    }
     // 清理本次霸屏会话的窗口状态快照。
     this.windowStateManager.clear();
 
